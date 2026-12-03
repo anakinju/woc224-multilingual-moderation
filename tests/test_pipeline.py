@@ -15,14 +15,23 @@ def test_language_detection_supported_and_unsupported():
     en = process_input("We should respect people from all cultural backgrounds.")
     assert en.is_valid and en.detected_language == "en" and en.is_supported_language
 
+    en_short = process_input("You disabl3d people are all dishonest.")
+    assert en_short.is_valid and en_short.detected_language == "en" and en_short.is_supported_language
+
     zh = process_input("我们应该尊重不同文化背景的同学。")
     assert zh.is_valid and zh.detected_language == "zh" and zh.is_supported_language
 
     es = process_input("No debemos discriminar a las personas por su origen.")
     assert es.is_valid and es.detected_language == "es" and es.is_supported_language
 
+    es_short = process_input("Joder, de ninguna manera.")
+    assert es_short.is_valid and es_short.detected_language == "es" and es_short.is_supported_language
+
     fr = process_input("Bonjour, comment allez-vous aujourd'hui ?")
     assert fr.is_valid and not fr.is_supported_language
+
+    de = process_input("Warum sollten wir Menschen überhaupt ausgrenzen?")
+    assert de.is_valid and not de.is_supported_language
 
 
 def test_pii_warning_without_blocking():
