@@ -1,0 +1,21 @@
+# Python
+__pycache__/
+*.py[cod]
+*.egg-info/
+.venv/
+venv/
+.pytest_cache/
+
+# Data & outputs (keep sampled benchmark manifest if desired, ignore raw cache)
+.cache/
+results/*.png
+results/*.csv
+results/*.jsonl
+results/*.md
+!results/.gitkeep
+
+# OS & Editors
+.DS_Store
+.vscode/
+.idea/
+*.swp

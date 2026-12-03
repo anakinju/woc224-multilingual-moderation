@@ -1,0 +1,96 @@
+# Cross-Cultural Hate Speech Detection: A Multilingual Content Moderation Assistant
+
+**WOC 224 Project** — Linxi Ju, Hongyi Qian
+
+A local-first, context-aware multilingual content moderation assistant powered by **Qwen2.5-7B-Instruct** (4-bit quantized, with support for smaller Qwen2.5 instruct fallbacks), evaluated on **HateCheck / Multilingual HateCheck (MHC)** across **English (`en`)**, **Mandarin Chinese (`zh`)**, and **Spanish (`es`)**.
+
+## Architecture (5-Step Pipeline)
+
+1. **Input Processing (`src/moderation_assistant/language.py`)**: Validates input length, checks for possible PII (without storing user text), and identifies language.
+2. **Context-Aware Prompt Construction (`src/moderation_assistant/prompts.py`)**: Compares a **Direct Baseline** prompt against a **Context-Aware Structured** prompt that explicitly separates targeted hostility from negation, quotation, counterspeech, neutral identity references, non-targeted profanity, and spelling variations.
+3. **Local Model Inference (`src/moderation_assistant/backends.py`)**: Pluggable local backends for GPU servers and local machines:
+   - `transformers`: Direct local 4-bit quantization via `bitsandbytes` (`Qwen/Qwen2.5-7B-Instruct`)
+   - `openai_compat`: Local server via `vLLM` or `Ollama` (fastest for 300-case batch evaluation)
+   - `mlx`: Apple Silicon native 4-bit inference via `mlx-lm`
+   - `mock`: Deterministic offline backend for unit testing and UI smoke checks
+4. **Output Validation & Safeguards (`src/moderation_assistant/safeguards.py`)**: Enforces structured JSON output; automatically routes unsupported languages, malformed outputs, high ambiguity, or low-confidence cases to **`Refer for Human Review`**.
+5. **User-Facing Interface (`app.py`)**: Gradio web UI displaying the predicted label, linguistic/cultural explanation, contextual ambiguity note, ethical disclaimer, and a side-by-side **Direct vs. Context-Aware** comparison tab for live demos.
+
+## Quick Start
+
+### 1. Install Dependencies
+
+```bash
+# Base dependencies (dataset prep, evaluation, Gradio UI, OpenAI-compatible local server client)
+uv sync
+
+# On a CUDA GPU server (for direct 4-bit transformers inference):
+uv sync --extra cuda
+
+# On Apple Silicon Mac (optional local MLX inference):
+uv sync --extra mlx
+
+# For development / unit tests:
+uv sync --extra dev
+```
+
+### 2. Prepare the 300-Case Multilingual HateCheck Evaluation Set
+
+```bash
+uv run python scripts/prepare_dataset.py --output data/mhc_eval_300.csv --per-language 100 --seed 42
+```
+
+### 3. Run the Evaluation (Server)
+
+#### Option A: Direct 4-bit Hugging Face `transformers` on GPU Server
+```bash
+uv run python scripts/run_eval.py \
+  --dataset data/mhc_eval_300.csv \
+  --backend transformers \
+  --model Qwen/Qwen2.5-7B-Instruct \
+  --load-in-4bit \
+  --output-dir results/qwen25_7b_4bit
+```
+
+#### Option B: Local `vLLM` Server (Fastest for Batch Eval + Demo)
+Start vLLM locally on the GPU server:
+```bash
+vllm serve Qwen/Qwen2.5-7B-Instruct --quantization bitsandbytes --load-format bitsandbytes --port 8000
+```
+Then run evaluation against the local server (no external API):
+```bash
+uv run python scripts/run_eval.py \
+  --dataset data/mhc_eval_300.csv \
+  --backend openai_compat \
+  --model Qwen/Qwen2.5-7B-Instruct \
+  --base-url http://localhost:8000/v1 \
+  --output-dir results/qwen25_7b_vllm
+```
+
+#### Option C: Smaller Fallback Model
+```bash
+uv run python scripts/run_eval.py \
+  --dataset data/mhc_eval_300.csv \
+  --backend transformers \
+  --model Qwen/Qwen2.5-3B-Instruct \
+  --load-in-4bit \
+  --output-dir results/qwen25_3b_4bit
+```
+
+### 4. Launch the Gradio Demo
+
+```bash
+# With GPU server 4-bit transformers:
+uv run python app.py --backend transformers --model Qwen/Qwen2.5-7B-Instruct --load-in-4bit
+
+# Or connecting to local vLLM / Ollama on the server:
+uv run python app.py --backend openai_compat --model Qwen/Qwen2.5-7B-Instruct --base-url http://localhost:8000/v1
+
+# Or UI smoke test without loading model weights:
+uv run python app.py --backend mock
+```
+
+## Ethical & Privacy Design
+- **Decision-support only**: Never deletes posts, suspends accounts, or enforces penalties.
+- **Privacy by default**: Local inference only; user submissions are not logged or persisted.
+- **Fairness transparency**: Reports disaggregated F1, Precision, Recall, FPR, FNR, and human-review handoff rate by language (`en`, `zh`, `es`), target identity group, and functional scenario.
