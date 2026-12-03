@@ -32,11 +32,13 @@ class ModerationPipeline:
         confidence_threshold: float = LOW_CONFIDENCE_THRESHOLD,
         max_new_tokens: int = 384,
         temperature: float = 0.0,
+        custom_context_prompt: str | None = None,
     ) -> None:
         self.backend = backend
         self.confidence_threshold = confidence_threshold
         self.max_new_tokens = max_new_tokens
         self.temperature = temperature
+        self.custom_context_prompt = custom_context_prompt
 
     def moderate(
         self,
@@ -98,6 +100,7 @@ class ModerationPipeline:
             text=input_check.cleaned_text,
             mode=prompt_mode,
             language_name=input_check.language_name,
+            custom_context_prompt=self.custom_context_prompt,
         )
 
         # Step 3: Model inference.

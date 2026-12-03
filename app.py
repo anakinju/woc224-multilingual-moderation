@@ -9,6 +9,7 @@ import gradio as gr
 from moderation_assistant.backends import create_backend
 from moderation_assistant.config import DEFAULT_MODEL_ID, ETHICAL_DISCLAIMER
 from moderation_assistant.pipeline import ModerationPipeline
+from moderation_assistant.prompts import load_prompt_file
 from moderation_assistant.schemas import ModerationResult, PromptMode, Recommendation
 
 # Non-MHC illustrative demo comments for live in-class walkthroughs.
@@ -141,18 +142,20 @@ def main() -> None:
     parser.add_argument("--model", default=DEFAULT_MODEL_ID)
     parser.add_argument("--no-4bit", action="store_true")
     parser.add_argument("--base-url", default="http://localhost:8000/v1")
+    parser.add_argument("--prompt-file", default=None)
     parser.add_argument("--host", default="127.0.0.1")
     parser.add_argument("--port", type=int, default=7860)
     parser.add_argument("--share", action="store_true")
     args = parser.parse_args()
 
+    custom_prompt = load_prompt_file(args.prompt_file) if args.prompt_file else None
     backend = create_backend(
         backend_name=args.backend,
         model_id=args.model,
         load_in_4bit=(not args.no_4bit),
         base_url=args.base_url,
     )
-    pipeline = ModerationPipeline(backend=backend)
+    pipeline = ModerationPipeline(backend=backend, custom_context_prompt=custom_prompt)
     demo = build_interface(pipeline, backend_label=f"{args.backend} ({args.model})")
     demo.launch(server_name=args.host, server_port=args.port, share=args.share)
 

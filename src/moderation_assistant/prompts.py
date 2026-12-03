@@ -7,6 +7,8 @@ criteria only.
 
 from __future__ import annotations
 
+from pathlib import Path
+
 from .schemas import PromptMode
 
 DIRECT_SYSTEM_PROMPT = (
@@ -61,10 +63,16 @@ Respond ONLY with a single valid JSON object (no markdown fences, no extra text)
 }"""
 
 
+def load_prompt_file(path: str | Path) -> str:
+    """Load a versioned system prompt from disk."""
+    return Path(path).read_text(encoding="utf-8").strip()
+
+
 def build_messages(
     text: str,
     mode: PromptMode,
     language_name: str = "Unknown",
+    custom_context_prompt: str | None = None,
 ) -> list[dict[str, str]]:
     """Construct chat messages for the selected prompting mode."""
     if mode == PromptMode.DIRECT:
@@ -76,8 +84,9 @@ def build_messages(
             },
         ]
 
+    system_prompt = custom_context_prompt or CONTEXT_AWARE_SYSTEM_PROMPT
     return [
-        {"role": "system", "content": CONTEXT_AWARE_SYSTEM_PROMPT},
+        {"role": "system", "content": system_prompt},
         {
             "role": "user",
             "content": (

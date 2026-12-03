@@ -149,11 +149,40 @@ def build_mhc_benchmark(
     languages: tuple[str, ...] = ("en", "zh", "es"),
     per_language: int = 100,
     seed: int = 42,
+    exclude_csv: str | Path | None = None,
+    exclude_shared_templates: bool = True,
 ) -> pd.DataFrame:
-    """Download MHC splits, sample balanced benchmark, and save to CSV."""
+    """Download MHC splits, sample balanced benchmark, and save to CSV.
+
+    If `exclude_csv` is provided, excludes any `mhc_case_id` (and optionally any
+    `templ_id` within the same language) already present in `exclude_csv` so that
+    dev and test splits remain strictly disjoint with zero template leakage.
+    """
+    excluded_ids: set[str] = set()
+    excluded_templates_by_lang: dict[str, set[str]] = {}
+    if exclude_csv is not None and Path(exclude_csv).exists():
+        ex_df = pd.read_csv(exclude_csv)
+        if "mhc_case_id" in ex_df.columns:
+            excluded_ids = set(ex_df["mhc_case_id"].astype(str))
+        if exclude_shared_templates and "templ_id" in ex_df.columns and "language" in ex_df.columns:
+            for lang_key, sub in ex_df.groupby("language"):
+                excluded_templates_by_lang[str(lang_key)] = set(
+                    sub["templ_id"].dropna().astype(str)
+                )
+
     frames: list[pd.DataFrame] = []
     for idx, lang in enumerate(languages):
         raw_df = load_mhc_language(lang)
+        if excluded_ids:
+            raw_df = raw_df[~raw_df["mhc_case_id"].astype(str).isin(excluded_ids)]
+        if exclude_shared_templates and lang in excluded_templates_by_lang and "templ_id" in raw_df.columns:
+            # Prefer excluding shared templates; fall back to case-id-only exclusion
+            # for any scenario where all templates were already consumed.
+            disjoint_templ = raw_df[
+                ~raw_df["templ_id"].astype(str).isin(excluded_templates_by_lang[lang])
+            ]
+            if not disjoint_templ.empty:
+                raw_df = disjoint_templ
         sampled_df = sample_language_benchmark(
             raw_df,
             per_language=per_language,
@@ -166,6 +195,7 @@ def build_mhc_benchmark(
         c
         for c in (
             "mhc_case_id",
+            "templ_id",
             "language",
             "test_case",
             "label_gold",

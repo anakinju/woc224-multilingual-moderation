@@ -10,6 +10,7 @@ from moderation_assistant.backends import create_backend
 from moderation_assistant.config import DEFAULT_MODEL_ID
 from moderation_assistant.evaluation import run_benchmark_evaluation
 from moderation_assistant.pipeline import ModerationPipeline
+from moderation_assistant.prompts import load_prompt_file
 from moderation_assistant.schemas import PromptMode
 
 
@@ -57,11 +58,25 @@ def main() -> None:
         action="store_true",
         help="Pass dataset language code instead of auto-detecting (default: auto-detect)",
     )
+    parser.add_argument(
+        "--prompt-file",
+        default=None,
+        help="Optional path to a versioned context-aware system prompt file (e.g. prompts/v2.txt)",
+    )
+    parser.add_argument(
+        "--modes",
+        nargs="+",
+        default=["direct", "context_aware"],
+        choices=["direct", "context_aware"],
+        help="Prompt modes to evaluate (default: direct context_aware)",
+    )
     args = parser.parse_args()
 
     df = pd.read_csv(args.dataset)
     if args.limit is not None:
         df = df.head(args.limit).copy()
+
+    custom_prompt = load_prompt_file(args.prompt_file) if args.prompt_file else None
 
     backend = create_backend(
         backend_name=args.backend,
@@ -69,13 +84,13 @@ def main() -> None:
         load_in_4bit=(not args.no_4bit),
         base_url=args.base_url,
     )
-    pipeline = ModerationPipeline(backend=backend)
+    pipeline = ModerationPipeline(backend=backend, custom_context_prompt=custom_prompt)
 
     run_benchmark_evaluation(
         dataset_df=df,
         pipeline=pipeline,
         output_dir=args.output_dir,
-        modes=(PromptMode.DIRECT, PromptMode.CONTEXT_AWARE),
+        modes=tuple(PromptMode(m) for m in args.modes),
         use_language_hint=args.use_language_hint,
     )
     print(f"\nEvaluation complete! Report written to: {args.output_dir}/report.md")

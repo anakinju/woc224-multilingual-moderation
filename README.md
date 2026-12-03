@@ -34,13 +34,38 @@ uv sync --extra mlx
 uv sync --extra dev
 ```
 
-### 2. Prepare the 300-Case Multilingual HateCheck Evaluation Set
+### 2. Datasets (Strict Dev / Test Split)
+
+- `data/mhc_dev_150.csv` (**150 cases**, 50 per language): Used for prompt engineering iteration (`v1 -> v2 -> v3`). Strictly disjoint from the test set on both `mhc_case_id` and `templ_id`.
+- `data/mhc_eval_300.csv` (**300 cases**, 100 per language): Held-out final evaluation set across all 10 MHC scenarios. Run only after locking the final prompt.
+
+### 3. Prompt Engineering & Zero-API In-Context LLM Judge Loop
 
 ```bash
-uv run python scripts/prepare_dataset.py --output data/mhc_eval_300.csv --per-language 100 --seed 42
+# Run v1 on the dev set (Direct Baseline + Context-Aware v1)
+uv run python scripts/run_eval.py \
+  --dataset data/mhc_dev_150.csv \
+  --backend transformers \
+  --model Qwen/Qwen2.5-7B-Instruct \
+  --prompt-file prompts/v1_context_aware.txt \
+  --output-dir results/dev_v1
+
+# Export compact review packet for in-context LLM-as-a-Judge & prompt reflection
+uv run python scripts/export_review_packet.py \
+  --predictions results/dev_v1/predictions.csv \
+  --mode context_aware
+
+# After updating prompts/v2_context_aware.txt, test ONLY the new context_aware prompt on dev:
+uv run python scripts/run_eval.py \
+  --dataset data/mhc_dev_150.csv \
+  --backend transformers \
+  --model Qwen/Qwen2.5-7B-Instruct \
+  --modes context_aware \
+  --prompt-file prompts/v2_context_aware.txt \
+  --output-dir results/dev_v2
 ```
 
-### 3. Run the Evaluation (Server)
+### 4. Final Held-Out Evaluation (Server)
 
 #### Option A: Direct 4-bit Hugging Face `transformers` on GPU Server
 ```bash

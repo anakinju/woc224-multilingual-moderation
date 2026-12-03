@@ -34,6 +34,11 @@ def main() -> None:
         default=42,
         help="Random seed for reproducible stratified sampling",
     )
+    parser.add_argument(
+        "--exclude-csv",
+        default=None,
+        help="Optional CSV whose case IDs and templates should be excluded (for disjoint dev split)",
+    )
     args = parser.parse_args()
 
     df = build_mhc_benchmark(
@@ -41,6 +46,7 @@ def main() -> None:
         languages=tuple(args.languages),
         per_language=args.per_language,
         seed=args.seed,
+        exclude_csv=args.exclude_csv,
     )
     print(f"Saved {len(df)} cases to {args.output}\n")
     print("Breakdown by language and gold label:")
