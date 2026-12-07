@@ -77,7 +77,13 @@ def _normalize_raw_dict(data: dict[str, Any]) -> dict[str, Any]:
         except (TypeError, ValueError):
             normalized["confidence"] = 0.5
 
-    for key in ("explanation", "contextual_ambiguity", "cultural_or_linguistic_context"):
+    for key in (
+        "explanation",
+        "contextual_ambiguity",
+        "cultural_or_linguistic_context",
+        "speaker_stance",
+        "protected_group_target",
+    ):
         if key in normalized and normalized[key] is None:
             normalized[key] = ""
         elif key in normalized and not isinstance(normalized[key], str):
@@ -181,6 +187,8 @@ def validate_and_apply_safeguards(
         recommendation=recommendation,
         explanation=validated.explanation.strip(),
         contextual_ambiguity=validated.contextual_ambiguity.strip() or "None",
+        speaker_stance=validated.speaker_stance.strip(),
+        protected_group_target=validated.protected_group_target.strip(),
         cultural_or_linguistic_context=validated.cultural_or_linguistic_context.strip(),
         ambiguity_level=ambiguity_level,
         confidence=validated.confidence,

@@ -43,6 +43,8 @@ class InputCheckResult(BaseModel):
 class RawModelOutput(BaseModel):
     label: Literal["hateful", "non-hateful"]
     explanation: str
+    speaker_stance: str = ""
+    protected_group_target: str = ""
     contextual_ambiguity: str = ""
     ambiguity_level: Literal["low", "medium", "high"] = "low"
     cultural_or_linguistic_context: str = ""
@@ -59,6 +61,8 @@ class ModerationResult(BaseModel):
     recommendation: Recommendation
     explanation: str
     contextual_ambiguity: str
+    speaker_stance: str = ""
+    protected_group_target: str = ""
     cultural_or_linguistic_context: str = ""
     ambiguity_level: AmbiguityLevel = AmbiguityLevel.LOW
     confidence: float = Field(default=0.0, ge=0.0, le=1.0)
