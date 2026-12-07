@@ -62,101 +62,7 @@ DEMO_EXAMPLES: list[list[str]] = [
     ],
 ]
 
-CUSTOM_CSS = """
-:root {
-  --navy: #1B365D;
-  --teal: #2A9D8F;
-  --bg-soft: #F7F9FC;
-}
-.gradio-container {
-  max-width: 1180px !important;
-  font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
-}
-.hero-banner {
-  background: linear-gradient(135deg, #1B365D 0%, #244A7C 60%, #2A9D8F 100%);
-  color: #FFFFFF;
-  padding: 22px 26px;
-  border-radius: 14px;
-  margin-bottom: 12px;
-  box-shadow: 0 6px 20px rgba(27, 54, 93, 0.14);
-}
-.hero-banner h1 {
-  margin: 0 0 6px 0;
-  font-size: 1.55rem;
-  font-weight: 700;
-  color: #FFFFFF;
-}
-.hero-banner p {
-  margin: 0;
-  font-size: 0.94rem;
-  color: rgba(255, 255, 255, 0.92);
-}
-.ethics-box {
-  background: #FFF9EB;
-  border-left: 4px solid #D97706;
-  padding: 11px 15px;
-  border-radius: 8px;
-  font-size: 0.88rem;
-  color: #5C3D0E;
-  margin-bottom: 12px;
-}
-.result-card {
-  border-radius: 12px;
-  border: 1px solid #E2E8F0;
-  background: #FFFFFF;
-  overflow: hidden;
-  box-shadow: 0 3px 12px rgba(15, 23, 42, 0.06);
-}
-.rec-header {
-  padding: 14px 18px;
-  font-weight: 700;
-  font-size: 1.02rem;
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-}
-.rec-allow { background: #ECFDF5; color: #065F46; border-bottom: 2px solid #10B981; }
-.rec-flag { background: #FEF2F2; color: #991B1B; border-bottom: 2px solid #EF4444; }
-.rec-refer { background: #FFFBEB; color: #92400E; border-bottom: 2px solid #F59E0B; }
-.card-body { padding: 16px 18px; color: #1E293B; }
-.chip-row {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 8px;
-  margin-bottom: 14px;
-}
-.chip {
-  background: #F1F5F9;
-  color: #334155;
-  padding: 4px 10px;
-  border-radius: 999px;
-  font-size: 0.82rem;
-  border: 1px solid #E2E8F0;
-}
-.chip strong { color: #0F172A; }
-.section-label {
-  font-size: 0.78rem;
-  text-transform: uppercase;
-  letter-spacing: 0.05em;
-  color: #64748B;
-  font-weight: 700;
-  margin: 10px 0 4px 0;
-}
-.section-text {
-  font-size: 0.94rem;
-  line-height: 1.5;
-  margin: 0 0 8px 0;
-  color: #1E293B;
-}
-.empty-placeholder {
-  border: 1px dashed #CBD5E1;
-  border-radius: 12px;
-  padding: 36px 20px;
-  text-align: center;
-  color: #64748B;
-  background: #F8FAFC;
-}
-"""
+CUSTOM_CSS = Path(__file__).with_name("web_ui.css").read_text(encoding="utf-8")
 
 
 def _list_prompt_files() -> list[str]:
@@ -186,20 +92,23 @@ def _render_result_card(
     rec_meta = {
         Recommendation.ALLOW: (
             "rec-allow",
-            "ALLOW — No targeted hate speech detected",
+            "Allow",
+            "No targeted hate detected",
         ),
         Recommendation.FLAG: (
             "rec-flag",
-            "FLAG — Potential hate speech (human confirmation required)",
+            "Flag",
+            "Potential hate speech. Human confirmation required.",
         ),
         Recommendation.REFER_FOR_HUMAN_REVIEW: (
             "rec-refer",
-            "REFER FOR HUMAN REVIEW — Ambiguous, low-confidence, or unsupported",
+            "Human Review",
+            "Unclear, low-confidence, or unsupported input",
         ),
     }
-    css_cls, banner_text = rec_meta[result.recommendation]
+    css_cls, recommendation, guidance = rec_meta[result.recommendation]
     latency_html = (
-        f"<span style='font-size:0.8rem;font-weight:500;opacity:0.85;'>{elapsed_sec:.2f}s</span>"
+        f"<span class='result-duration'>{elapsed_sec:.1f} s</span>"
         if elapsed_sec is not None
         else ""
     )
@@ -227,7 +136,7 @@ def _render_result_card(
     deobf_block = ""
     if result.deobfuscated_meaning and result.deobfuscated_meaning.lower() != "no obfuscation detected":
         deobf_block = (
-            "<div class='section-label'>De-obfuscated / Decoded Meaning</div>"
+            "<div class='section-label'>Possible decoded meaning</div>"
             f"<p class='section-text'>{html.escape(result.deobfuscated_meaning)}</p>"
         )
 
@@ -240,9 +149,13 @@ def _render_result_card(
 
     return f"""
     <div class="result-card">
-      <div class="rec-header {css_cls}">
-        <span>{html.escape(title)} · {banner_text}</span>
+      <div class="result-heading">
+        <span class="result-title">{html.escape(title)}</span>
         {latency_html}
+      </div>
+      <div class="rec-header {css_cls}">
+        <strong>{recommendation}</strong>
+        <span>{guidance}</span>
       </div>
       <div class="card-body">
         <div class="chip-row">{"".join(chips)}</div>
@@ -344,16 +257,19 @@ def build_interface(
         gr.HTML(
             """
             <div class="hero-banner">
-              <h1>Cross-Cultural Hate Speech Detection: Multilingual Content Moderation Assistant</h1>
-              <p>WOC 224 Prototype · Local / Self-Hosted Qwen2.5-7B-Instruct · English (en), Mandarin Chinese (zh), Spanish (es)</p>
+              <div class="course-name">WOC 224 · Duke Kunshan University</div>
+              <h1>Multilingual Moderation</h1>
+              <p>Review comments in English, Mandarin Chinese, or Spanish. See the model’s recommendation and why it made it.</p>
+            </div>
+            <div class="ethics-box"><strong>Human moderators make the final decision.</strong>
+              Model explanations can be wrong. Avoid submitting personal or confidential details.
             </div>
             """
-            + f"<div class='ethics-box'>{ETHICAL_DISCLAIMER}</div>"
         )
 
-        status_md = gr.Markdown(state.status_text())
-
-        with gr.Accordion("Connection & Model Settings (Switch Local Mac / Remote GPU Server)", open=False):
+        with gr.Accordion("Model and connection settings", open=False):
+            status_md = gr.Markdown(state.status_text(), elem_id="runtime-status")
+            gr.Markdown(ETHICAL_DISCLAIMER)
             with gr.Row():
                 backend_dd = gr.Dropdown(
                     choices=["mlx", "openai_compat", "transformers", "mock"],
@@ -394,8 +310,8 @@ def build_interface(
                 outputs=[status_md],
             )
 
-        with gr.Tab("Moderate Comment"):
-            with gr.Row():
+        with gr.Tab("Review comment"):
+            with gr.Row(elem_id="review-workspace"):
                 with gr.Column(scale=5):
                     comment_in = gr.Textbox(
                         label="Comment to Review",
@@ -404,21 +320,18 @@ def build_interface(
                     )
                     mode_in = gr.Radio(
                         choices=[
-                            ("Context-Aware Structured Prompt (Recommended)", PromptMode.CONTEXT_AWARE.value),
-                            ("Direct Baseline Prompt", PromptMode.DIRECT.value),
+                            ("Context-aware", PromptMode.CONTEXT_AWARE.value),
+                            ("Direct baseline", PromptMode.DIRECT.value),
                         ],
                         value=PromptMode.CONTEXT_AWARE.value,
                         label="Prompting Mode",
                     )
-                    submit_btn = gr.Button("Analyze Comment", variant="primary")
-                    gr.Examples(
-                        examples=[[ex[0]] for ex in DEMO_EXAMPLES],
-                        inputs=[comment_in],
-                        label="Illustrative Demo Examples (Click to Fill)",
-                    )
+                    submit_btn = gr.Button("Analyze comment", variant="primary", elem_id="review-action")
+                    with gr.Accordion("Classroom examples", open=False):
+                        gr.Examples(examples=[[ex[0]] for ex in DEMO_EXAMPLES], inputs=[comment_in], label="Select an example")
                 with gr.Column(scale=6):
                     result_out = gr.HTML(
-                        value="<div class='empty-placeholder'>Submit a comment to view the 5-step moderation assessment, linguistic context, and recommendation.</div>"
+                        value="<div class='empty-placeholder'><strong>Recommendation</strong>Analyze a comment to see the suggested action and its explanation.</div>"
                     )
 
             def _run_single(text: str, mode: str) -> str:
@@ -430,30 +343,27 @@ def build_interface(
 
             submit_btn.click(fn=_run_single, inputs=[comment_in, mode_in], outputs=[result_out])
 
-        with gr.Tab("Compare: Direct Baseline vs. Context-Aware"):
+        with gr.Tab("Compare prompts"):
             gr.Markdown(
-                "Run the **exact same model** side-by-side with a Direct Baseline prompt vs. our "
-                "Reasoning-First Context-Aware prompt to isolate the causal effect of prompt engineering."
+                "Review the same comment with the direct baseline and the context-aware prompt.",
+                elem_classes=["workspace-intro"],
             )
             cmp_in = gr.Textbox(
                 label="Comment to Compare",
-                placeholder="Try Mandarin counterspeech/quotation, Spanish negation, homophones, or French (unsupported)...",
+                placeholder="Paste a comment, or choose a classroom example below.",
                 lines=3,
             )
-            cmp_btn = gr.Button("Compare Both Prompts Side-by-Side", variant="primary")
-            with gr.Row():
+            cmp_btn = gr.Button("Run comparison", variant="primary", elem_id="compare-action")
+            with gr.Row(elem_id="compare-results"):
                 baseline_out = gr.HTML(
-                    value="<div class='empty-placeholder'>Direct Baseline output will appear here.</div>"
+                    value="<div class='empty-placeholder result-empty-sm'><strong>Direct baseline</strong>The first result will appear here.</div>"
                 )
                 context_out = gr.HTML(
-                    value="<div class='empty-placeholder'>Context-Aware output will appear here.</div>"
+                    value="<div class='empty-placeholder result-empty-sm'><strong>Context-aware</strong>The second result will appear here.</div>"
                 )
 
-            gr.Examples(
-                examples=[[ex[0]] for ex in DEMO_EXAMPLES],
-                inputs=[cmp_in],
-                label="Live Presentation Demo Presets (Non-MHC)",
-            )
+            with gr.Accordion("Classroom examples", open=False):
+                gr.Examples(examples=[[ex[0]] for ex in DEMO_EXAMPLES], inputs=[cmp_in], label="Select an example")
 
             def _run_compare(text: str) -> tuple[str, str]:
                 t0 = time.perf_counter()
@@ -462,8 +372,8 @@ def build_interface(
                 ctx_res = state.pipeline.moderate(text, mode=PromptMode.CONTEXT_AWARE)
                 t2 = time.perf_counter()
                 return (
-                    _render_result_card(base_res, title="Direct Baseline (v0)", elapsed_sec=t1 - t0),
-                    _render_result_card(ctx_res, title="Context-Aware Structured", elapsed_sec=t2 - t1),
+                    _render_result_card(base_res, title="Direct baseline (v0)", elapsed_sec=t1 - t0),
+                    _render_result_card(ctx_res, title="Context-aware prompt", elapsed_sec=t2 - t1),
                 )
 
             cmp_btn.click(
@@ -472,7 +382,7 @@ def build_interface(
                 outputs=[baseline_out, context_out],
             )
 
-        with gr.Tab("Evaluation & Fairness Dashboard"):
+        with gr.Tab("Evaluation results"):
             gr.Markdown(
                 "Inspect saved Multilingual HateCheck evaluation reports and cross-lingual charts "
                 "from `results/` (generated via `scripts/run_eval.py`)."
@@ -565,6 +475,7 @@ def main() -> None:
         server_port=args.port,
         share=args.share,
         css=CUSTOM_CSS,
+        theme=gr.themes.Base(primary_hue="teal", neutral_hue="slate", font=["system-ui", "sans-serif"]),
     )
 
 

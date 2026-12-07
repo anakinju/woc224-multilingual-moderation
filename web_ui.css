@@ -1,0 +1,72 @@
+.gradio-container {
+  --body-background-fill: #f4f1e9;
+  --body-background-fill-dark: #f4f1e9;
+  --block-background-fill: #fffefa;
+  --block-background-fill-dark: #fffefa;
+  --body-text-color: #182638;
+  --body-text-color-dark: #182638;
+  --block-border-color: #d9ded9;
+  --block-border-color-dark: #d9ded9;
+  --button-primary-background-fill: #075d58;
+  --button-primary-background-fill-hover: #064942;
+  --button-primary-text-color: #ffffff;
+  --button-primary-background-fill-dark: #075d58;
+  --button-primary-text-color-dark: #ffffff;
+  max-width: 1200px !important;
+  margin-inline: auto !important;
+  padding: 24px 28px 40px !important;
+  font-family: system-ui, -apple-system, sans-serif;
+}
+
+body { background: #f4f1e9; }
+
+.hero-banner {
+  background: #111d2c;
+  color: #fffdf7;
+  border-radius: 18px;
+  padding: 34px 42px 38px;
+  margin-bottom: 5px;
+}
+.hero-banner .course-name { color: #8ad2c1; font-size: 13px; font-weight: 690; letter-spacing: .055em; }
+.hero-banner h1 { color: inherit; font-size: clamp(2.05rem, 4.2vw, 3.5rem); font-weight: 750; letter-spacing: -.045em; line-height: 1.04; margin: 9px 0 13px; }
+.hero-banner p { color: #dce5ec; font-size: 1.025rem; line-height: 1.5; margin: 0; max-width: 66ch; }
+.ethics-box { color: #30483f; background: #e6f0e9; padding: 10px 15px; border-radius: 9px; font-size: .91rem; line-height: 1.4; }
+#runtime-status { color: #435669; font-size: .88rem; }
+#review-action, #compare-action { align-self: flex-start; min-width: 160px; min-height: 44px; }
+#review-workspace, #compare-results { gap: 20px; align-items: flex-start; }
+#review-workspace > *, #compare-results > * { min-width: 0; }
+.workspace-intro { color: #46586a; line-height: 1.45; }
+
+.result-card {
+  background: #fffefa;
+  border: 1px solid #d9ded9;
+  border-radius: 14px;
+  overflow: hidden;
+  height: 100%;
+}
+.result-heading { padding: 17px 20px 12px; display: flex; align-items: baseline; justify-content: space-between; gap: 12px; }
+.result-title { font-size: 1.02rem; font-weight: 750; color: #172737; }
+.result-duration { color: #546678; font-size: .83rem; white-space: nowrap; }
+.rec-header { display: flex; flex-wrap: wrap; align-items: baseline; gap: 6px 10px; padding: 10px 20px; }
+.rec-header strong { font-size: 1.05rem; }
+.rec-header span { font-size: .88rem; }
+.rec-allow { background: #e1f0e8; color: #155641; }
+.rec-flag { background: #f9e5e2; color: #87362e; }
+.rec-refer { background: #f8ebcf; color: #724813; }
+.card-body { padding: 14px 20px 19px; color: #26384b; }
+.chip-row { display: flex; flex-wrap: wrap; gap: 5px 8px; margin-bottom: 13px; }
+.chip { background: #edf0ee; color: #334658; padding: 3px 8px; border-radius: 6px; font-size: .79rem; line-height: 1.4; }
+.chip strong { color: #192c3e; }
+.section-label { font-size: .85rem; line-height: 1.35; color: #075d58; font-weight: 750; margin: 11px 0 3px; }
+.section-text { font-size: .93rem; line-height: 1.48; margin: 0 0 7px; color: #26384b; overflow-wrap: anywhere; }
+.empty-placeholder { border: 1px dashed #bbc9c1; border-radius: 13px; padding: 36px 22px; color: #425667; background: #eef3ee; min-height: 138px; }
+.empty-placeholder strong { display: block; color: #153e3b; margin-bottom: 6px; font-size: 1.05rem; }
+.result-empty-sm { min-height: 109px; padding: 24px 22px; }
+
+@media (max-width: 720px) {
+  .gradio-container { padding: 12px 12px 26px !important; }
+  .hero-banner { padding: 22px; border-radius: 14px; }
+  #review-workspace, #compare-results { flex-direction: column; gap: 12px; }
+  #review-workspace > *, #compare-results > * { width: 100%; }
+  #review-action, #compare-action { width: 100%; }
+}
