@@ -10,14 +10,18 @@ Supports seamless switching between:
 from __future__ import annotations
 
 import argparse
+import gc
 import html
+import sys
 import time
+from contextlib import contextmanager
 from pathlib import Path
-from typing import Any
+from threading import RLock
+from typing import Any, Iterator
 
 import gradio as gr
 
-from moderation_assistant.backends import create_backend
+from moderation_assistant.backends import ModelBackend, create_backend
 from moderation_assistant.config import (
     DEFAULT_MLX_MODEL_ID,
     DEFAULT_MODEL_ID,
@@ -193,22 +197,84 @@ def _render_result_card(
     """
 
 
-class RuntimeState:
-    """Holds the active ModerationPipeline and allows runtime backend/prompt switching."""
+class RuntimeState(ModelBackend):
+    """Owns the loaded backend and serializes requests and memory changes."""
 
-    def __init__(
-        self,
-        pipeline: ModerationPipeline,
-        backend_name: str,
-        model_id: str,
-        base_url: str,
-        prompt_file: str | None,
-    ) -> None:
-        self.pipeline = pipeline
+    def __init__(self, backend_name: str, model_id: str, base_url: str,
+                 prompt_file: str | None, load_in_4bit: bool) -> None:
         self.backend_name = backend_name
         self.model_id = model_id
         self.base_url = base_url
         self.prompt_file = prompt_file
+        self.load_in_4bit = load_in_4bit
+        self.keep_loaded = False
+        self._backend: ModelBackend | None = None
+        self._lock = RLock()
+        self.pipeline = ModerationPipeline(
+            backend=self, custom_context_prompt=load_prompt_file(prompt_file) if prompt_file else None
+        )
+
+    @property
+    def can_preload(self) -> bool:
+        return self.backend_name in {"mlx", "transformers"}
+
+    @property
+    def load_status(self) -> str:
+        if self.keep_loaded and self._backend is not None:
+            return "Model preloaded. Turn this off to free model memory."
+        return "On demand. Model memory is released after each request."
+
+    def preload_status(self) -> tuple[bool, str]:
+        with self._lock:
+            return self.keep_loaded, self.load_status
+
+    def _get_backend(self) -> ModelBackend:
+        if self._backend is None:
+            self._backend = create_backend(
+                backend_name=self.backend_name, model_id=self.model_id or None,
+                load_in_4bit=self.load_in_4bit, base_url=self.base_url,
+            )
+        return self._backend
+
+    def _release(self) -> None:
+        if self._backend is None:
+            return
+        self._backend = None
+        if not self.can_preload:
+            return
+        gc.collect()
+        if self.backend_name == "mlx":
+            mx = sys.modules.get("mlx.core")
+            if mx is not None:
+                mx.synchronize()
+                mx.clear_cache()
+        else:
+            torch = sys.modules.get("torch")
+            if torch is not None and torch.cuda.is_initialized():
+                torch.cuda.empty_cache()
+
+    def set_preload(self, enabled: bool) -> str:
+        with self._lock:
+            if enabled and self.can_preload:
+                self._get_backend()
+                self.keep_loaded = True
+            else:
+                self.keep_loaded = False
+                self._release()
+            return self.load_status
+
+    @contextmanager
+    def inference(self) -> Iterator[ModerationPipeline]:
+        with self._lock:
+            try:
+                yield self.pipeline
+            finally:
+                if not self.keep_loaded:
+                    self._release()
+
+    def generate(self, messages: list[dict[str, str]], max_new_tokens: int = 384,
+                 temperature: float = 0.0) -> str:
+        return self._get_backend().generate(messages, max_new_tokens=max_new_tokens, temperature=temperature)
 
     def status_text(self) -> str:
         prompt_label = Path(self.prompt_file).name if self.prompt_file else "built-in default"
@@ -218,61 +284,28 @@ class RuntimeState:
             f"Model: `{self.model_id}` | Prompt: `{prompt_label}`"
         )
 
-    def reconfigure(
-        self,
-        backend_name: str,
-        model_id: str,
-        base_url: str,
-        prompt_file: str | None,
-        load_in_4bit: bool = True,
-    ) -> str:
+    def reconfigure(self, backend_name: str, model_id: str, base_url: str, prompt_file: str | None) -> str:
         custom_prompt = load_prompt_file(prompt_file) if prompt_file else None
-        needs_new_backend = (
-            backend_name != self.backend_name
-            or model_id != self.model_id
-            or (backend_name in ("openai_compat", "vllm", "ollama") and base_url != self.base_url)
-        )
-        if needs_new_backend:
-            backend = create_backend(
-                backend_name=backend_name,
-                model_id=model_id.strip() or None,
-                load_in_4bit=load_in_4bit,
-                base_url=base_url.strip() or "http://localhost:8000/v1",
-            )
-            self.pipeline = ModerationPipeline(
-                backend=backend,
-                custom_context_prompt=custom_prompt,
-            )
-            self.backend_name = backend_name
-            self.model_id = model_id.strip()
-            self.base_url = base_url.strip()
-        else:
+        with self._lock:
+            model_id = model_id.strip()
+            base_url = base_url.strip() or "http://localhost:8000/v1"
+            if (backend_name, model_id, base_url) != (self.backend_name, self.model_id, self.base_url):
+                self.set_preload(False)
+                self.backend_name, self.model_id, self.base_url = backend_name, model_id, base_url
             self.pipeline.custom_context_prompt = custom_prompt
-
-        self.prompt_file = prompt_file
-        return f"Updated! {self.status_text()}"
+            self.prompt_file = prompt_file
+            return f"Updated! {self.status_text()}"
 
 
 def build_interface(
-    pipeline: ModerationPipeline,
-    backend_label: str = "mock",
-    backend_name: str = "mock",
-    model_id: str = DEFAULT_MODEL_ID,
-    base_url: str = "http://localhost:8000/v1",
-    prompt_file: str | None = None,
+    state: RuntimeState,
     show_settings: bool = False,
+    allow_preload: bool = True,
 ) -> gr.Blocks:
-    state = RuntimeState(
-        pipeline=pipeline,
-        backend_name=backend_name,
-        model_id=model_id,
-        base_url=base_url,
-        prompt_file=prompt_file,
-    )
     prompt_choices = _list_prompt_files()
     default_prompt = (
-        prompt_file
-        if prompt_file in prompt_choices
+        state.prompt_file
+        if state.prompt_file in prompt_choices
         else (prompt_choices[0] if prompt_choices else None)
     )
     run_choices = _list_result_runs()
@@ -287,6 +320,21 @@ def build_interface(
             """
         )
 
+        with gr.Row(elem_id="model-readiness", visible=allow_preload and state.can_preload) as preload_row:
+            preload_toggle = gr.Checkbox(value=False, label="Preload model", elem_id="preload-model")
+            preload_status = gr.Markdown(state.load_status)
+
+        def _set_preload(enabled: bool) -> tuple[bool, str]:
+            try:
+                status = state.set_preload(enabled)
+            except Exception as exc:  # noqa: BLE001
+                return state.keep_loaded, f"Could not change model memory: {exc}"
+            return state.keep_loaded, status
+
+        if allow_preload:
+            preload_toggle.input(_set_preload, inputs=[preload_toggle], outputs=[preload_toggle, preload_status])
+            demo.load(state.preload_status, outputs=[preload_toggle, preload_status])
+
         if show_settings:
             with gr.Accordion("Model and connection settings", open=False):
                 status_md = gr.Markdown(state.status_text(), elem_id="runtime-status")
@@ -294,15 +342,15 @@ def build_interface(
                 with gr.Row():
                     backend_dd = gr.Dropdown(
                         choices=["mlx", "openai_compat", "transformers", "mock"],
-                        value=backend_name if backend_name in ("mlx", "openai_compat", "transformers", "mock") else "openai_compat",
+                        value=state.backend_name if state.backend_name in ("mlx", "openai_compat", "transformers", "mock") else "openai_compat",
                         label="Backend",
                     )
                     model_tb = gr.Textbox(
-                        value=model_id,
+                        value=state.model_id,
                         label="Model ID (e.g. mlx-community/Qwen2.5-7B-Instruct-4bit or Qwen/Qwen2.5-7B-Instruct)",
                     )
                     url_tb = gr.Textbox(
-                        value=base_url,
+                        value=state.base_url,
                         label="Server Base URL (for openai_compat / vLLM / Ollama)",
                     )
                 with gr.Row():
@@ -314,21 +362,23 @@ def build_interface(
                     )
                     apply_btn = gr.Button("Apply Connection / Prompt Settings", variant="secondary")
 
-                def _apply_settings(b_name: str, m_id: str, b_url: str, p_file: str | None) -> str:
+                def _apply_settings(b_name: str, m_id: str, b_url: str, p_file: str | None) -> tuple[Any, ...]:
                     try:
-                        return state.reconfigure(
+                        status = state.reconfigure(
                             backend_name=b_name,
                             model_id=m_id,
                             base_url=b_url,
                             prompt_file=p_file,
                         )
                     except Exception as exc:  # noqa: BLE001
-                        return f"**Connection failed:** `{exc}`\n\n{state.status_text()}"
+                        status = f"**Connection failed:** `{exc}`\n\n{state.status_text()}"
+                    return (status, state.keep_loaded, state.load_status,
+                            gr.update(visible=allow_preload and state.can_preload))
 
                 apply_btn.click(
                     fn=_apply_settings,
                     inputs=[backend_dd, model_tb, url_tb, prompt_dd],
-                    outputs=[status_md],
+                    outputs=[status_md, preload_toggle, preload_status, preload_row],
                 )
 
         with gr.Tab("Review comment"):
@@ -343,23 +393,20 @@ def build_interface(
                     with gr.Row(elem_id="review-controls"):
                         submit_btn = gr.Button("Check comment", variant="primary", elem_id="review-action")
                         clear_btn = gr.Button("Clear", variant="secondary")
-                    gr.HTML("<div class='examples-label'>Try an example</div>")
-                    with gr.Row(elem_id="review-examples"):
-                        examples = [
-                            (gr.Button(label, variant="secondary", size="sm", min_width=120), sample)
-                            for label, sample in (
-                                ("Mandarin quotation", DEMO_EXAMPLES[0][0]),
-                                ("Spanish attack", "Los inmigrantes son inferiores y no deberían vivir aquí."),
-                                ("French handoff", DEMO_EXAMPLES[-1][0]),
-                            )
-                        ]
+                    with gr.Accordion("Try an example", open=False):
+                        with gr.Row(elem_id="review-examples"):
+                            examples = [
+                                (gr.Button(label, variant="secondary", size="sm", min_width=160), sample)
+                                for sample, label in DEMO_EXAMPLES
+                            ]
                 with gr.Column(scale=6, elem_classes=["product-panel", "recommendation-panel"]):
                     gr.HTML("<div class='panel-heading'><h2>Recommendation</h2><p>A human moderator makes the final decision.</p></div>")
                     result_out = gr.HTML(value=REVIEW_EMPTY)
 
             def _run_single(text: str) -> str:
                 t0 = time.perf_counter()
-                res = state.pipeline.moderate(text, mode=PromptMode.CONTEXT_AWARE)
+                with state.inference() as active_pipeline:
+                    res = active_pipeline.moderate(text, mode=PromptMode.CONTEXT_AWARE)
                 return _render_result_card(
                     res, title="Review result", elapsed_sec=time.perf_counter() - t0,
                     show_diagnostics=show_settings,
@@ -395,10 +442,11 @@ def build_interface(
 
             def _run_compare(text: str) -> tuple[str, str]:
                 t0 = time.perf_counter()
-                base_res = state.pipeline.moderate(text, mode=PromptMode.DIRECT)
-                t1 = time.perf_counter()
-                ctx_res = state.pipeline.moderate(text, mode=PromptMode.CONTEXT_AWARE)
-                t2 = time.perf_counter()
+                with state.inference() as active_pipeline:
+                    base_res = active_pipeline.moderate(text, mode=PromptMode.DIRECT)
+                    t1 = time.perf_counter()
+                    ctx_res = active_pipeline.moderate(text, mode=PromptMode.CONTEXT_AWARE)
+                    t2 = time.perf_counter()
                 return (
                     _render_result_card(base_res, title="Direct baseline", elapsed_sec=t1 - t0, show_diagnostics=show_settings),
                     _render_result_card(ctx_res, title="Context-aware", elapsed_sec=t2 - t1, show_diagnostics=show_settings),
@@ -484,22 +532,10 @@ def main() -> None:
     resolved_model = args.model or (
         DEFAULT_MLX_MODEL_ID if args.backend == "mlx" else DEFAULT_MODEL_ID
     )
-    custom_prompt = load_prompt_file(args.prompt_file) if args.prompt_file else None
-    backend = create_backend(
-        backend_name=args.backend,
-        model_id=resolved_model,
-        load_in_4bit=(not args.no_4bit),
-        base_url=args.base_url,
-    )
-    pipeline = ModerationPipeline(backend=backend, custom_context_prompt=custom_prompt)
+    state = RuntimeState(args.backend, resolved_model, args.base_url, args.prompt_file, not args.no_4bit)
     demo = build_interface(
-        pipeline,
-        backend_label=f"{args.backend} ({resolved_model})",
-        backend_name=args.backend,
-        model_id=resolved_model,
-        base_url=args.base_url,
-        prompt_file=args.prompt_file,
-        show_settings=args.show_settings,
+        state, show_settings=args.show_settings,
+        allow_preload=not args.share and args.host in {"127.0.0.1", "::1", "localhost"},
     )
     demo.launch(
         server_name=args.host,

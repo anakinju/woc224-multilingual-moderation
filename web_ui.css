@@ -36,7 +36,9 @@ body { background: #f4f1e9; }
 .product-panel { background: #fffefa; border: 1px solid #d9ded9; border-radius: 16px; padding: 20px; }
 .panel-heading h2 { color: #142538; font-size: clamp(1.35rem, 2.2vw, 1.85rem); line-height: 1.2; letter-spacing: -.025em; margin: 0 0 6px; }
 .panel-heading p { color: #435669; font-size: .96rem; line-height: 1.45; margin: 0; }
-.examples-label { color: #46586a; font-size: .85rem; font-weight: 650; }
+#model-readiness { gap: 4px 14px; align-items: center; }
+#preload-model { flex: 0 1 160px; }
+#model-readiness p { font-size: .86rem; color: #435669; }
 #review-examples { gap: 8px; }
 #review-examples button { min-height: 36px; }
 .review-guidance { color: #435669; margin: 0; font-size: .87rem; line-height: 1.45; }

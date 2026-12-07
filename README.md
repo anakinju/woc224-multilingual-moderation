@@ -129,6 +129,8 @@ uv run python scripts/run_eval.py \
 
 The default workspace is designed for moderators. The **Review comment** tab uses the selected context-aware prompt, **Compare prompts** runs the baseline alongside it, and **Evaluation results** shows the benchmark report. Use `--show-settings` with a localhost session when you need model switching or technical diagnostics.
 
+The app loads locally hosted model weights on demand and releases them after each review or comparison. On a localhost session, turn on **Preload model** to keep weights ready during a demo, then turn it off to release them. Separately hosted backends manage their own memory.
+
 ```bash
 # With GPU server 4-bit transformers:
 uv run python app.py --backend transformers --model Qwen/Qwen2.5-7B-Instruct --load-in-4bit
