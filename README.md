@@ -2,7 +2,7 @@
 
 **WOC 224 Project** — Linxi Ju, Hongyi Qian
 
-> **Collaborators & AI Assistants:** See [PROJECT_STATUS.md](PROJECT_STATUS.md) for current experimental progress (`dev_v0` / `v1` / `v2` results), locked constraints, and next steps.
+> **Collaborators & AI Assistants:** See [PROJECT_STATUS.md](PROJECT_STATUS.md) for experimental progress, locked constraints, and next steps. See the [v3 development report](results/dev_mlx_v3/report.md) for the latest run.
 
 A local-first, context-aware multilingual content moderation assistant powered by **Qwen2.5-7B-Instruct** (4-bit quantized, with support for smaller Qwen2.5 instruct fallbacks), evaluated on **HateCheck / Multilingual HateCheck (MHC)** across **English (`en`)**, **Mandarin Chinese (`zh`)**, and **Spanish (`es`)**.
 

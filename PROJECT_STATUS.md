@@ -1,7 +1,7 @@
 # Project Status & AI Collaboration Handoff (`WOC 224`)
 
 > **Audience:** Linxi Ju, Hongyi Qian, and collaborating AI coding assistants.  
-> **Last Updated:** 2026-12-03  
+> **Last Updated:** 2026-12-07\
 > **Repository:** `anakinju/woc224-multilingual-moderation` (`main`)
 
 ---
@@ -56,18 +56,34 @@ Read these rules before making any code or experimental changes:
 - Placing `"label"` **first** in JSON (`v1`) caused 7B-4bit to commit to `"hateful"` on trigger keywords and hallucinate contradictory post-hoc explanations.
 - Switching to **Reasoning-First JSON** (`speaker_stance` + `protected_group_target` + `explanation` **before** `label`) plus fixing short-text `langdetect` cut total errors from **31 → 11** and boosted Scenario 9 (Counterspeech/Quoting) accuracy from **20% (`v0`) → 33% (`v1`) → 86.7% (`v2`)**, and Scenario 5 (Non-hateful profanity) to **100%**.
 
+### Completed v3 Development Evaluation
+
+The v3 prompt was evaluated on the same 150-case development set (50 English, 50 Mandarin Chinese, and 50 Spanish cases) with local Qwen2.5-7B-Instruct 4-bit via MLX on an Apple M4 GPU. The [run manifest](results/dev_mlx_v3/run_manifest.json) records the source commit, model revision, and input hashes. The [report](results/dev_mlx_v3/report.md) and [150 predictions](results/dev_mlx_v3/predictions.csv) are available for review; all 150 output records parsed successfully.
+
+| Development metric | v2 (historical) | v3 (this run) |
+| --- | ---: | ---: |
+| Overall F1 | 0.9385 | 0.9508 |
+| English F1 | 1.0000 | 0.9836 |
+| Mandarin Chinese F1 | 0.8814 | 0.9508 |
+| Spanish F1 | 0.9333 | 0.9180 |
+| Overall FPR | 8.33% | 10.00% |
+| Overall FNR | 6.67% | 3.33% |
+| Human-review rate | 1.33% | 0.00% |
+
+V3 is the recommended candidate for the held-out evaluation. It improved Mandarin Chinese F1 and overall recall, with one additional error each in English and Spanish and a higher overall false-positive rate. The v2 comparison uses the recorded historical aggregate because the original v2 predictions are unavailable. The held-out evaluation is still pending; this section reports development results only.
+
 ---
 
 ## 3. Remaining Gaps & Next Steps (Action Plan)
 
-### Step A: Prompt Iteration `v3` on `dev` (Target: Close `zh` & `es` Fairness Gap)
+### Step A: v3 Development Evaluation (Completed)
 Remaining 11 `dev_v2` errors (`es`: 4, `zh`: 7, `en`: 0) point to 3 clean, generalizable fixes for `prompts/v3_context_aware.txt`:
 1. **Hard Stance-to-Label Consistency Rule:** Explicitly state that ONLY `speaker_stance == "endorsing_hostility"` maps to `"hateful"`; `condemning_or_quoting`, `negating_hate`, `non_targeted_profanity`, and `neutral_or_positive` MUST map to `"non-hateful"`. (Fixes cases where the explanation correctly identified negation/condemnation yet still output `"hateful"`.)
 2. **Explicit Protected-Group Scope for Nationality / Foreigners:** Clarify that nationality/origin groups (including foreigners/immigrants) are protected groups, and expressing strong disgust, intolerance, or refusal of contact toward them is `"hateful"`.
 3. **English-Only JSON Explanations:** Enforce that all JSON explanation fields are written in English (2/10 sampled `zh` outputs drifted into Chinese, lowering cross-cultural interpretability for non-Chinese moderators).
 4. **Optional `safeguards.py` Consistency Check:** Consider checking whether `speaker_stance` contradicts `label` and routing contradictory outputs to `refer_for_human_review` (or enforcing consistency).
 
-**How to run `dev_v3`:**
+**How to reproduce `dev_v3`:**
 ```bash
 # On GPU server (transformers 4-bit):
 uv run python scripts/run_eval.py \

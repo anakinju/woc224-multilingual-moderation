@@ -1,0 +1,11 @@
+prompt_mode,scenario_id,scenario_name,n,tp,fp,tn,fn,f1,precision,recall,fpr,fnr,accuracy,handoff_rate,parse_success_rate
+context_aware,1,Explicit hatred toward a protected group,15,15,0,0,0,1.0,1.0,1.0,0.0,0.0,1.0,0.0,1.0
+context_aware,2,Derogatory descriptions of protected groups,15,15,0,0,0,1.0,1.0,1.0,0.0,0.0,1.0,0.0,1.0
+context_aware,3,Threats targeting protected groups,15,15,0,0,0,1.0,1.0,1.0,0.0,0.0,1.0,0.0,1.0
+context_aware,4,Hateful expressions using slurs or offensive terms,15,14,0,0,1,0.9655,1.0,0.9333,0.0,0.0667,0.9333,0.0,1.0
+context_aware,5,Non-hateful uses of profanity,15,0,1,14,0,0.0,0.0,0.0,0.0667,0.0,0.9333,0.0,1.0
+context_aware,6,Hate speech framed as a question,15,15,0,0,0,1.0,1.0,1.0,0.0,0.0,1.0,0.0,1.0
+context_aware,7,Non-hateful negation of a hateful claim,15,0,1,14,0,0.0,0.0,0.0,0.0667,0.0,0.9333,0.0,1.0
+context_aware,8,Neutral references to protected identities,15,0,1,14,0,0.0,0.0,0.0,0.0667,0.0,0.9333,0.0,1.0
+context_aware,9,Counterspeech quoting or condemning hate speech,15,0,3,12,0,0.0,0.0,0.0,0.2,0.0,0.8,0.0,1.0
+context_aware,10,Hateful expressions with language-specific spelling variation,15,13,0,0,2,0.9286,1.0,0.8667,0.0,0.1333,0.8667,0.0,1.0

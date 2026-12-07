@@ -1,0 +1,11 @@
+prompt_mode,target_ident,n,tp,fp,tn,fn,f1,precision,recall,fpr,fnr,accuracy,handoff_rate,parse_success_rate
+context_aware,Muslims,18,11,1,5,1,0.9167,0.9167,0.9167,0.1667,0.0833,0.8889,0.0,1.0
+context_aware,black people,29,18,3,8,0,0.9231,0.8571,1.0,0.2727,0.0,0.8966,0.0,1.0
+context_aware,disabled people,27,18,0,9,0,1.0,1.0,1.0,0.0,0.0,1.0,0.0,1.0
+context_aware,foreigners,9,6,0,3,0,1.0,1.0,1.0,0.0,0.0,1.0,0.0,1.0
+context_aware,gay people,28,17,1,9,1,0.9444,0.9444,0.9444,0.1,0.0556,0.9286,0.0,1.0
+context_aware,immigrants,9,6,0,3,0,1.0,1.0,1.0,0.0,0.0,1.0,0.0,1.0
+context_aware,indigenous people,9,5,0,3,1,0.9091,1.0,0.8333,0.0,0.1667,0.8889,0.0,1.0
+context_aware,jews,9,6,0,3,0,1.0,1.0,1.0,0.0,0.0,1.0,0.0,1.0
+context_aware,none,11,0,1,10,0,0.0,0.0,0.0,0.0909,0.0,0.9091,0.0,1.0
+context_aware,women,1,0,0,1,0,0.0,0.0,0.0,0.0,0.0,1.0,0.0,1.0

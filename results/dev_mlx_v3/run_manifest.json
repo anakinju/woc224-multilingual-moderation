@@ -1,0 +1,22 @@
+{
+  "source_commit": "506a23c542a30e7061de52a23066f04ddcabf1b8",
+  "backend": "mlx",
+  "device": "Device(gpu, 0)",
+  "hardware": "Apple M4",
+  "model": "mlx-community/Qwen2.5-7B-Instruct-4bit",
+  "model_revision": "c26a38f6a37d0a51b4e9a1eb3026530fa35d9fed",
+  "dataset": "data/mhc_dev_150.csv",
+  "dataset_sha256": "42c9a04f8e8e1a1ee406d175573858ffb75cdcec9adcf9251947bad0d7c5b24c",
+  "prompt": "prompts/v3_context_aware.txt",
+  "prompt_sha256": "ddc2e93cf3c8a9f697764b0e02384c7502a878d2594beea32a83af91d8aa241e",
+  "mode": "context_aware",
+  "versions": {
+    "mlx": "0.32.5",
+    "mlx-lm": "0.32.2"
+  },
+  "language_hint": false,
+  "predictions": 150,
+  "successful_json_parses": 150,
+  "wall_seconds_this_invocation": 2695.7,
+  "peak_mlx_memory_gib_this_invocation": 4.75
+}
