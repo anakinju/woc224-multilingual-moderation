@@ -127,6 +127,8 @@ uv run python scripts/run_eval.py \
 
 ### 4. Launch the Gradio Demo
 
+The default workspace is designed for moderators. The **Review comment** tab uses the selected context-aware prompt, **Compare prompts** runs the baseline alongside it, and **Evaluation results** shows the benchmark report. Use `--show-settings` with a localhost session when you need model switching or technical diagnostics.
+
 ```bash
 # With GPU server 4-bit transformers:
 uv run python app.py --backend transformers --model Qwen/Qwen2.5-7B-Instruct --load-in-4bit

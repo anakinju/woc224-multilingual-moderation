@@ -63,6 +63,13 @@ DEMO_EXAMPLES: list[list[str]] = [
 ]
 
 CUSTOM_CSS = Path(__file__).with_name("web_ui.css").read_text(encoding="utf-8")
+REVIEW_EMPTY = """
+<div class="review-empty">
+  <span class="empty-icon" aria-hidden="true">✓</span>
+  <h3>Ready to review</h3>
+  <p>Your recommendation and its explanation will appear here.</p>
+</div>
+"""
 
 
 def _list_prompt_files() -> list[str]:
@@ -88,6 +95,7 @@ def _render_result_card(
     result: ModerationResult,
     title: str,
     elapsed_sec: float | None = None,
+    show_diagnostics: bool = False,
 ) -> str:
     rec_meta = {
         Recommendation.ALLOW: (
@@ -109,7 +117,7 @@ def _render_result_card(
     css_cls, recommendation, guidance = rec_meta[result.recommendation]
     latency_html = (
         f"<span class='result-duration'>{elapsed_sec:.1f} s</span>"
-        if elapsed_sec is not None
+        if show_diagnostics and elapsed_sec is not None
         else ""
     )
 
@@ -122,35 +130,53 @@ def _render_result_card(
         f"<span class='chip'><strong>Confidence:</strong> {result.confidence:.2f}</span>",
         f"<span class='chip'><strong>Ambiguity:</strong> {html.escape(result.ambiguity_level.value)}</span>",
     ]
-    if result.speaker_stance:
-        chips.append(
-            f"<span class='chip'><strong>Stance:</strong> {html.escape(result.speaker_stance)}</span>"
-        )
-    if result.protected_group_target:
-        chips.append(
-            f"<span class='chip'><strong>Target:</strong> {html.escape(result.protected_group_target)}</span>"
-        )
     triggers = ", ".join(result.safeguard_triggers) if result.safeguard_triggers else "None"
     chips.append(f"<span class='chip'><strong>Safeguards:</strong> {html.escape(triggers)}</span>")
-
-    deobf_block = ""
+    diagnostics = (
+        f"<details class='review-context'><summary>Technical details</summary><div class='chip-row'>{''.join(chips)}</div></details>"
+        if show_diagnostics else ""
+    )
+    stance_labels = {
+        "endorsing_hostility": "Endorses hostility",
+        "condemning_or_quoting": "Condemns or quotes hostility",
+        "negating_hate": "Rejects a hateful statement",
+        "non_targeted_profanity": "Uses profanity without targeting a group",
+        "neutral_or_positive": "Neutral or positive",
+        "ambiguous": "Unclear",
+    }
+    stance = stance_labels.get(result.speaker_stance, result.speaker_stance.replace("_", " "))
+    context_fields = []
+    if stance:
+        context_fields.append(f"<p class='section-text'><strong>Speaker stance</strong> {html.escape(stance)}</p>")
+    if result.protected_group_target and result.protected_group_target.lower().strip() != "none":
+        context_fields.append(f"<p class='section-text'><strong>Group discussed</strong> {html.escape(result.protected_group_target)}</p>")
     if result.deobfuscated_meaning and result.deobfuscated_meaning.lower() != "no obfuscation detected":
-        deobf_block = (
+        context_fields.append(
             "<div class='section-label'>Possible decoded meaning</div>"
             f"<p class='section-text'>{html.escape(result.deobfuscated_meaning)}</p>"
         )
 
-    context_block = ""
     if result.cultural_or_linguistic_context:
-        context_block = (
-            "<div class='section-label'>Linguistic &amp; Cultural Context</div>"
+        context_fields.append(
+            "<div class='section-label'>Language and cultural context</div>"
             f"<p class='section-text'>{html.escape(result.cultural_or_linguistic_context)}</p>"
         )
+    if result.contextual_ambiguity.strip().lower() not in {"", "none", "n/a"}:
+        context_fields.append(
+            "<div class='section-label'>Uncertainty</div>"
+            f"<p class='section-text'>{html.escape(result.contextual_ambiguity)}</p>"
+        )
+    context_block = (
+        "<details class='review-context'><summary>Context to verify</summary>"
+        + "".join(context_fields) + "</details>" if context_fields else ""
+    )
+    language = html.escape(result.language_name)
 
     return f"""
     <div class="result-card">
       <div class="result-heading">
         <span class="result-title">{html.escape(title)}</span>
+        <span class="result-language">{language}</span>
         {latency_html}
       </div>
       <div class="rec-header {css_cls}">
@@ -158,13 +184,10 @@ def _render_result_card(
         <span>{guidance}</span>
       </div>
       <div class="card-body">
-        <div class="chip-row">{"".join(chips)}</div>
-        {deobf_block}
-        <div class="section-label">Explanation</div>
+        <div class="section-label">Why this recommendation</div>
         <p class="section-text">{html.escape(result.explanation)}</p>
         {context_block}
-        <div class="section-label">Contextual Ambiguity Note</div>
-        <p class="section-text">{html.escape(result.contextual_ambiguity)}</p>
+        {diagnostics}
       </div>
     </div>
     """
@@ -237,6 +260,7 @@ def build_interface(
     model_id: str = DEFAULT_MODEL_ID,
     base_url: str = "http://localhost:8000/v1",
     prompt_file: str | None = None,
+    show_settings: bool = False,
 ) -> gr.Blocks:
     state = RuntimeState(
         pipeline=pipeline,
@@ -256,92 +280,96 @@ def build_interface(
     with gr.Blocks(title="Multilingual Content Moderation Assistant") as demo:
         gr.HTML(
             """
-            <div class="hero-banner">
-              <div class="course-name">WOC 224 · Duke Kunshan University</div>
-              <h1>Multilingual Moderation</h1>
-              <p>Review comments in English, Mandarin Chinese, or Spanish. See the model’s recommendation and why it made it.</p>
-            </div>
-            <div class="ethics-box"><strong>Human moderators make the final decision.</strong>
-              Model explanations can be wrong. Avoid submitting personal or confidential details.
+            <div class="product-header">
+              <h1>Moderation Desk</h1>
+              <span>English · Mandarin Chinese · Spanish</span>
             </div>
             """
         )
 
-        with gr.Accordion("Model and connection settings", open=False):
-            status_md = gr.Markdown(state.status_text(), elem_id="runtime-status")
-            gr.Markdown(ETHICAL_DISCLAIMER)
-            with gr.Row():
-                backend_dd = gr.Dropdown(
-                    choices=["mlx", "openai_compat", "transformers", "mock"],
-                    value=backend_name if backend_name in ("mlx", "openai_compat", "transformers", "mock") else "openai_compat",
-                    label="Backend",
-                )
-                model_tb = gr.Textbox(
-                    value=model_id,
-                    label="Model ID (e.g. mlx-community/Qwen2.5-7B-Instruct-4bit or Qwen/Qwen2.5-7B-Instruct)",
-                )
-                url_tb = gr.Textbox(
-                    value=base_url,
-                    label="Server Base URL (for openai_compat / vLLM / Ollama)",
-                )
-            with gr.Row():
-                prompt_dd = gr.Dropdown(
-                    choices=prompt_choices,
-                    value=default_prompt,
-                    allow_custom_value=True,
-                    label="Context-Aware Prompt Version",
-                )
-                apply_btn = gr.Button("Apply Connection / Prompt Settings", variant="secondary")
-
-            def _apply_settings(b_name: str, m_id: str, b_url: str, p_file: str | None) -> str:
-                try:
-                    return state.reconfigure(
-                        backend_name=b_name,
-                        model_id=m_id,
-                        base_url=b_url,
-                        prompt_file=p_file,
+        if show_settings:
+            with gr.Accordion("Model and connection settings", open=False):
+                status_md = gr.Markdown(state.status_text(), elem_id="runtime-status")
+                gr.Markdown(ETHICAL_DISCLAIMER)
+                with gr.Row():
+                    backend_dd = gr.Dropdown(
+                        choices=["mlx", "openai_compat", "transformers", "mock"],
+                        value=backend_name if backend_name in ("mlx", "openai_compat", "transformers", "mock") else "openai_compat",
+                        label="Backend",
                     )
-                except Exception as exc:  # noqa: BLE001
-                    return f"**Connection failed:** `{exc}`\n\n{state.status_text()}"
+                    model_tb = gr.Textbox(
+                        value=model_id,
+                        label="Model ID (e.g. mlx-community/Qwen2.5-7B-Instruct-4bit or Qwen/Qwen2.5-7B-Instruct)",
+                    )
+                    url_tb = gr.Textbox(
+                        value=base_url,
+                        label="Server Base URL (for openai_compat / vLLM / Ollama)",
+                    )
+                with gr.Row():
+                    prompt_dd = gr.Dropdown(
+                        choices=prompt_choices,
+                        value=default_prompt,
+                        allow_custom_value=True,
+                        label="Context-Aware Prompt Version",
+                    )
+                    apply_btn = gr.Button("Apply Connection / Prompt Settings", variant="secondary")
 
-            apply_btn.click(
-                fn=_apply_settings,
-                inputs=[backend_dd, model_tb, url_tb, prompt_dd],
-                outputs=[status_md],
-            )
+                def _apply_settings(b_name: str, m_id: str, b_url: str, p_file: str | None) -> str:
+                    try:
+                        return state.reconfigure(
+                            backend_name=b_name,
+                            model_id=m_id,
+                            base_url=b_url,
+                            prompt_file=p_file,
+                        )
+                    except Exception as exc:  # noqa: BLE001
+                        return f"**Connection failed:** `{exc}`\n\n{state.status_text()}"
+
+                apply_btn.click(
+                    fn=_apply_settings,
+                    inputs=[backend_dd, model_tb, url_tb, prompt_dd],
+                    outputs=[status_md],
+                )
 
         with gr.Tab("Review comment"):
             with gr.Row(elem_id="review-workspace"):
-                with gr.Column(scale=5):
+                with gr.Column(scale=5, elem_classes=["product-panel"]):
+                    gr.HTML("<div class='panel-heading'><h2>Review a comment</h2><p>Paste a comment to get a suggested action and a brief explanation.</p></div>")
                     comment_in = gr.Textbox(
-                        label="Comment to Review",
-                        placeholder="Paste a comment in English, Mandarin Chinese, or Spanish...",
-                        lines=5,
+                        label="Comment",
+                        placeholder="Paste a comment here…",
+                        lines=6,
                     )
-                    mode_in = gr.Radio(
-                        choices=[
-                            ("Context-aware", PromptMode.CONTEXT_AWARE.value),
-                            ("Direct baseline", PromptMode.DIRECT.value),
-                        ],
-                        value=PromptMode.CONTEXT_AWARE.value,
-                        label="Prompting Mode",
-                    )
-                    submit_btn = gr.Button("Analyze comment", variant="primary", elem_id="review-action")
-                    with gr.Accordion("Classroom examples", open=False):
-                        gr.Examples(examples=[[ex[0]] for ex in DEMO_EXAMPLES], inputs=[comment_in], label="Select an example")
-                with gr.Column(scale=6):
-                    result_out = gr.HTML(
-                        value="<div class='empty-placeholder'><strong>Recommendation</strong>Analyze a comment to see the suggested action and its explanation.</div>"
-                    )
+                    with gr.Row(elem_id="review-controls"):
+                        submit_btn = gr.Button("Check comment", variant="primary", elem_id="review-action")
+                        clear_btn = gr.Button("Clear", variant="secondary")
+                    gr.HTML("<div class='examples-label'>Try an example</div>")
+                    with gr.Row(elem_id="review-examples"):
+                        examples = [
+                            (gr.Button(label, variant="secondary", size="sm", min_width=120), sample)
+                            for label, sample in (
+                                ("Mandarin quotation", DEMO_EXAMPLES[0][0]),
+                                ("Spanish attack", "Los inmigrantes son inferiores y no deberían vivir aquí."),
+                                ("French handoff", DEMO_EXAMPLES[-1][0]),
+                            )
+                        ]
+                with gr.Column(scale=6, elem_classes=["product-panel", "recommendation-panel"]):
+                    gr.HTML("<div class='panel-heading'><h2>Recommendation</h2><p>A human moderator makes the final decision.</p></div>")
+                    result_out = gr.HTML(value=REVIEW_EMPTY)
 
-            def _run_single(text: str, mode: str) -> str:
+            def _run_single(text: str) -> str:
                 t0 = time.perf_counter()
-                res = state.pipeline.moderate(text, mode=mode)
-                dt = time.perf_counter() - t0
-                title = "Context-Aware Assistant" if mode == PromptMode.CONTEXT_AWARE.value else "Direct Baseline"
-                return _render_result_card(res, title=title, elapsed_sec=dt)
+                res = state.pipeline.moderate(text, mode=PromptMode.CONTEXT_AWARE)
+                return _render_result_card(
+                    res, title="Review result", elapsed_sec=time.perf_counter() - t0,
+                    show_diagnostics=show_settings,
+                )
 
-            submit_btn.click(fn=_run_single, inputs=[comment_in, mode_in], outputs=[result_out])
+            submit_btn.click(fn=_run_single, inputs=[comment_in], outputs=[result_out])
+            clear_btn.click(lambda: ("", REVIEW_EMPTY), outputs=[comment_in, result_out], queue=False)
+            for button, sample in examples:
+                button.click(lambda text=sample: (text, REVIEW_EMPTY), outputs=[comment_in, result_out], queue=False)
+            gr.HTML("<p class='review-guidance'>Check the explanation before acting. Avoid entering personal or confidential information.</p>")
 
         with gr.Tab("Compare prompts"):
             gr.Markdown(
@@ -372,8 +400,8 @@ def build_interface(
                 ctx_res = state.pipeline.moderate(text, mode=PromptMode.CONTEXT_AWARE)
                 t2 = time.perf_counter()
                 return (
-                    _render_result_card(base_res, title="Direct baseline (v0)", elapsed_sec=t1 - t0),
-                    _render_result_card(ctx_res, title="Context-aware prompt", elapsed_sec=t2 - t1),
+                    _render_result_card(base_res, title="Direct baseline", elapsed_sec=t1 - t0, show_diagnostics=show_settings),
+                    _render_result_card(ctx_res, title="Context-aware", elapsed_sec=t2 - t1, show_diagnostics=show_settings),
                 )
 
             cmp_btn.click(
@@ -384,8 +412,7 @@ def build_interface(
 
         with gr.Tab("Evaluation results"):
             gr.Markdown(
-                "Inspect saved Multilingual HateCheck evaluation reports and cross-lingual charts "
-                "from `results/` (generated via `scripts/run_eval.py`)."
+                "See how the assistant performed across three languages on the development benchmark."
             )
             with gr.Row():
                 run_dd = gr.Dropdown(
@@ -449,7 +476,10 @@ def main() -> None:
     parser.add_argument("--host", default="127.0.0.1")
     parser.add_argument("--port", type=int, default=7860)
     parser.add_argument("--share", action="store_true")
+    parser.add_argument("--show-settings", action="store_true", help="Show model and diagnostic controls in a local-only session.")
     args = parser.parse_args()
+    if args.show_settings and (args.share or args.host not in {"127.0.0.1", "::1", "localhost"}):
+        parser.error("--show-settings is available only in a local-only session.")
 
     resolved_model = args.model or (
         DEFAULT_MLX_MODEL_ID if args.backend == "mlx" else DEFAULT_MODEL_ID
@@ -469,6 +499,7 @@ def main() -> None:
         model_id=resolved_model,
         base_url=args.base_url,
         prompt_file=args.prompt_file,
+        show_settings=args.show_settings,
     )
     demo.launch(
         server_name=args.host,
@@ -476,6 +507,7 @@ def main() -> None:
         share=args.share,
         css=CUSTOM_CSS,
         theme=gr.themes.Base(primary_hue="teal", neutral_hue="slate", font=["system-ui", "sans-serif"]),
+        footer_links=["api"] if args.show_settings else [],
     )
 
 

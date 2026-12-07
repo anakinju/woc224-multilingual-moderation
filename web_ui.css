@@ -20,22 +20,37 @@
 
 body { background: #f4f1e9; }
 
-.hero-banner {
+.product-header {
   background: #111d2c;
   color: #fffdf7;
-  border-radius: 18px;
-  padding: 34px 42px 38px;
-  margin-bottom: 5px;
+  border-radius: 15px;
+  padding: 23px 28px;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px 20px;
 }
-.hero-banner .course-name { color: #8ad2c1; font-size: 13px; font-weight: 690; letter-spacing: .055em; }
-.hero-banner h1 { color: inherit; font-size: clamp(2.05rem, 4.2vw, 3.5rem); font-weight: 750; letter-spacing: -.045em; line-height: 1.04; margin: 9px 0 13px; }
-.hero-banner p { color: #dce5ec; font-size: 1.025rem; line-height: 1.5; margin: 0; max-width: 66ch; }
-.ethics-box { color: #30483f; background: #e6f0e9; padding: 10px 15px; border-radius: 9px; font-size: .91rem; line-height: 1.4; }
+.product-header h1 { color: inherit; font-size: clamp(1.65rem, 3vw, 2.5rem); font-weight: 750; line-height: 1.12; letter-spacing: -.04em; margin: 0; }
+.product-header span { color: #a8d5ca; font-size: .93rem; line-height: 1.4; }
+.product-panel { background: #fffefa; border: 1px solid #d9ded9; border-radius: 16px; padding: 20px; }
+.panel-heading h2 { color: #142538; font-size: clamp(1.35rem, 2.2vw, 1.85rem); line-height: 1.2; letter-spacing: -.025em; margin: 0 0 6px; }
+.panel-heading p { color: #435669; font-size: .96rem; line-height: 1.45; margin: 0; }
+.examples-label { color: #46586a; font-size: .85rem; font-weight: 650; }
+#review-examples { gap: 8px; }
+#review-examples button { min-height: 36px; }
+.review-guidance { color: #435669; margin: 0; font-size: .87rem; line-height: 1.45; }
 #runtime-status { color: #435669; font-size: .88rem; }
 #review-action, #compare-action { align-self: flex-start; min-width: 160px; min-height: 44px; }
+#review-controls { display: flex; gap: 8px; }
+#review-controls > :last-child { flex: 0 1 100px; min-width: 86px; }
 #review-workspace, #compare-results { gap: 20px; align-items: flex-start; }
 #review-workspace > *, #compare-results > * { min-width: 0; }
 .workspace-intro { color: #46586a; line-height: 1.45; }
+.review-empty { display: grid; justify-items: center; align-content: center; min-height: 278px; border: 1px dashed #b6c8be; border-radius: 12px; background: #eff5ef; color: #425868; padding: 24px; text-align: center; }
+.review-empty h3 { color: #164440; font-size: 1.25rem; margin: 8px 0 3px; }
+.review-empty p { margin: 0; }
+.empty-icon { display: grid; place-content: center; background: #dcebe3; color: #075d58; font-size: 1.35rem; width: 47px; height: 47px; border-radius: 50%; }
 
 .result-card {
   background: #fffefa;
@@ -46,6 +61,7 @@ body { background: #f4f1e9; }
 }
 .result-heading { padding: 17px 20px 12px; display: flex; align-items: baseline; justify-content: space-between; gap: 12px; }
 .result-title { font-size: 1.02rem; font-weight: 750; color: #172737; }
+.result-language { color: #46586a; font-size: .86rem; }
 .result-duration { color: #546678; font-size: .83rem; white-space: nowrap; }
 .rec-header { display: flex; flex-wrap: wrap; align-items: baseline; gap: 6px 10px; padding: 10px 20px; }
 .rec-header strong { font-size: 1.05rem; }
@@ -59,13 +75,18 @@ body { background: #f4f1e9; }
 .chip strong { color: #192c3e; }
 .section-label { font-size: .85rem; line-height: 1.35; color: #075d58; font-weight: 750; margin: 11px 0 3px; }
 .section-text { font-size: .93rem; line-height: 1.48; margin: 0 0 7px; color: #26384b; overflow-wrap: anywhere; }
+.review-context { border-top: 1px solid #d9ded9; margin-top: 13px; padding-top: 10px; }
+.review-context summary { color: #075d58; cursor: pointer; line-height: 1.4; font-weight: 670; font-size: .9rem; }
+.review-context[open] summary { margin-bottom: 10px; }
 .empty-placeholder { border: 1px dashed #bbc9c1; border-radius: 13px; padding: 36px 22px; color: #425667; background: #eef3ee; min-height: 138px; }
 .empty-placeholder strong { display: block; color: #153e3b; margin-bottom: 6px; font-size: 1.05rem; }
 .result-empty-sm { min-height: 109px; padding: 24px 22px; }
 
 @media (max-width: 720px) {
   .gradio-container { padding: 12px 12px 26px !important; }
-  .hero-banner { padding: 22px; border-radius: 14px; }
+  .product-header { padding: 19px; }
+  .product-panel { padding: 14px; }
+  .review-empty { min-height: 172px; }
   #review-workspace, #compare-results { flex-direction: column; gap: 12px; }
   #review-workspace > *, #compare-results > * { width: 100%; }
   #review-action, #compare-action { width: 100%; }
