@@ -43,6 +43,7 @@ class InputCheckResult(BaseModel):
 class RawModelOutput(BaseModel):
     label: Literal["hateful", "non-hateful"]
     explanation: str
+    deobfuscated_meaning: str = ""
     speaker_stance: str = ""
     protected_group_target: str = ""
     contextual_ambiguity: str = ""
@@ -61,6 +62,7 @@ class ModerationResult(BaseModel):
     recommendation: Recommendation
     explanation: str
     contextual_ambiguity: str
+    deobfuscated_meaning: str = ""
     speaker_stance: str = ""
     protected_group_target: str = ""
     cultural_or_linguistic_context: str = ""

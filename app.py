@@ -224,6 +224,13 @@ def _render_result_card(
     triggers = ", ".join(result.safeguard_triggers) if result.safeguard_triggers else "None"
     chips.append(f"<span class='chip'><strong>Safeguards:</strong> {html.escape(triggers)}</span>")
 
+    deobf_block = ""
+    if result.deobfuscated_meaning and result.deobfuscated_meaning.lower() != "no obfuscation detected":
+        deobf_block = (
+            "<div class='section-label'>De-obfuscated / Decoded Meaning</div>"
+            f"<p class='section-text'>{html.escape(result.deobfuscated_meaning)}</p>"
+        )
+
     context_block = ""
     if result.cultural_or_linguistic_context:
         context_block = (
@@ -239,6 +246,7 @@ def _render_result_card(
       </div>
       <div class="card-body">
         <div class="chip-row">{"".join(chips)}</div>
+        {deobf_block}
         <div class="section-label">Explanation</div>
         <p class="section-text">{html.escape(result.explanation)}</p>
         {context_block}

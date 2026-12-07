@@ -81,6 +81,7 @@ def _normalize_raw_dict(data: dict[str, Any]) -> dict[str, Any]:
         "explanation",
         "contextual_ambiguity",
         "cultural_or_linguistic_context",
+        "deobfuscated_meaning",
         "speaker_stance",
         "protected_group_target",
     ):
@@ -187,6 +188,7 @@ def validate_and_apply_safeguards(
         recommendation=recommendation,
         explanation=validated.explanation.strip(),
         contextual_ambiguity=validated.contextual_ambiguity.strip() or "None",
+        deobfuscated_meaning=validated.deobfuscated_meaning.strip(),
         speaker_stance=validated.speaker_stance.strip(),
         protected_group_target=validated.protected_group_target.strip(),
         cultural_or_linguistic_context=validated.cultural_or_linguistic_context.strip(),
