@@ -20,7 +20,28 @@ A local-first, context-aware multilingual content moderation assistant powered b
 
 ## Quick Start
 
-### 1. Install Dependencies
+### 0. One-Command GPU Server Deployment (24/7 Shared UI for Teammates)
+
+Run inside `tmux` on your GPU server so closing your laptop / SSH never stops the website:
+
+```bash
+git clone https://github.com/anakinju/woc224-multilingual-moderation.git
+cd woc224-multilingual-moderation
+
+# Start a persistent tmux session
+tmux new -s moderation
+
+# Launch 4-bit Qwen2.5-7B-Instruct with a public HTTPS Gradio link (--share)
+bash scripts/start_server.sh
+```
+
+- Detach from `tmux` without stopping the server: press `Ctrl+B`, then `D`.
+- Reattach later to check logs or pull new prompts: `tmux attach -t moderation`.
+- **Collaborating on Prompts (`prompts/*.txt`)**:
+  1. Either teammate edits/creates a new version file (e.g. `prompts/v4_context_aware.txt`) and runs `git add prompts/ && git commit -m "Add v4 prompt" && git push`.
+  2. On the server (`tmux attach -t moderation`), press `Ctrl+C`, run `git pull && bash scripts/start_server.sh` — the UI automatically loads the highest-versioned prompt!
+
+### 1. Local Installation (Mac / Windows / Linux)
 
 ```bash
 # Base dependencies (dataset prep, evaluation, Gradio UI, OpenAI-compatible local server client)
