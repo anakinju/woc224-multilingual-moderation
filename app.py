@@ -310,78 +310,33 @@ def build_interface(
     )
     run_choices = _list_result_runs()
 
-    with gr.Blocks(title="Multilingual Content Moderation Assistant") as demo:
+    with gr.Blocks(title="Moderation Desk · Multilingual comment review") as demo:
         gr.HTML(
             """
-            <div class="product-header">
-              <h1>Moderation Desk</h1>
-              <span>English · Mandarin Chinese · Spanish</span>
-            </div>
+            <header class="masthead">
+              <div class="wordmark"><i aria-hidden="true">“</i>Moderation Desk</div>
+              <span>English · 中文 · Español</span>
+            </header>
             """
         )
 
-        with gr.Row(elem_id="model-readiness", visible=allow_preload and state.can_preload) as preload_row:
-            preload_toggle = gr.Checkbox(value=False, label="Preload model", elem_id="preload-model")
-            preload_status = gr.Markdown(state.load_status)
-
-        def _set_preload(enabled: bool) -> tuple[bool, str]:
-            try:
-                status = state.set_preload(enabled)
-            except Exception as exc:  # noqa: BLE001
-                return state.keep_loaded, f"Could not change model memory: {exc}"
-            return state.keep_loaded, status
-
-        if allow_preload:
-            preload_toggle.input(_set_preload, inputs=[preload_toggle], outputs=[preload_toggle, preload_status])
-            demo.load(state.preload_status, outputs=[preload_toggle, preload_status])
-
-        if show_settings:
-            with gr.Accordion("Model and connection settings", open=False):
-                status_md = gr.Markdown(state.status_text(), elem_id="runtime-status")
-                gr.Markdown(ETHICAL_DISCLAIMER)
-                with gr.Row():
-                    backend_dd = gr.Dropdown(
-                        choices=["mlx", "openai_compat", "transformers", "mock"],
-                        value=state.backend_name if state.backend_name in ("mlx", "openai_compat", "transformers", "mock") else "openai_compat",
-                        label="Backend",
-                    )
-                    model_tb = gr.Textbox(
-                        value=state.model_id,
-                        label="Model ID (e.g. mlx-community/Qwen2.5-7B-Instruct-4bit or Qwen/Qwen2.5-7B-Instruct)",
-                    )
-                    url_tb = gr.Textbox(
-                        value=state.base_url,
-                        label="Server Base URL (for openai_compat / vLLM / Ollama)",
-                    )
-                with gr.Row():
-                    prompt_dd = gr.Dropdown(
-                        choices=prompt_choices,
-                        value=default_prompt,
-                        allow_custom_value=True,
-                        label="Context-Aware Prompt Version",
-                    )
-                    apply_btn = gr.Button("Apply Connection / Prompt Settings", variant="secondary")
-
-                def _apply_settings(b_name: str, m_id: str, b_url: str, p_file: str | None) -> tuple[Any, ...]:
-                    try:
-                        status = state.reconfigure(
-                            backend_name=b_name,
-                            model_id=m_id,
-                            base_url=b_url,
-                            prompt_file=p_file,
-                        )
-                    except Exception as exc:  # noqa: BLE001
-                        status = f"**Connection failed:** `{exc}`\n\n{state.status_text()}"
-                    return (status, state.keep_loaded, state.load_status,
-                            gr.update(visible=allow_preload and state.can_preload))
-
-                apply_btn.click(
-                    fn=_apply_settings,
-                    inputs=[backend_dd, model_tb, url_tb, prompt_dd],
-                    outputs=[status_md, preload_toggle, preload_status, preload_row],
-                )
-
         with gr.Tab("Review comment"):
+            gr.HTML("""
+                <section class="product-story">
+                  <div class="story-copy">
+                    <h1>Words need<br><em>context.</em></h1>
+                    <p>Is someone spreading hate or speaking against it?
+                    Explore how a multilingual AI reads a comment, then decide for yourself.</p>
+                    <a class="story-action" href="#review-workspace">Try a comment <span aria-hidden="true">↓</span></a>
+                  </div>
+                  <figure class="language-print">
+                    <div class="print-top"><span>Spanish</span><span lang="es">Español</span></div>
+                    <blockquote lang="es">“<mark>No</mark> debemos odiar a los inmigrantes<span>.”</span></blockquote>
+                    <figcaption><strong>“We should not hate immigrants.”</strong>
+                    <span>One word changes what the speaker stands for.</span></figcaption>
+                  </figure>
+                </section>
+            """)
             with gr.Row(elem_id="review-workspace"):
                 with gr.Column(scale=5, elem_classes=["product-panel"]):
                     gr.HTML("<div class='panel-heading'><h2>Review a comment</h2><p>Paste a comment to get a suggested action and a brief explanation.</p></div>")
@@ -503,6 +458,67 @@ def build_interface(
             run_dd.change(fn=_load_run, inputs=[run_dd], outputs=[f1_img, err_img, report_md])
             refresh_btn.click(fn=_refresh_runs, outputs=[run_dd, f1_img, err_img, report_md])
             demo.load(fn=_load_run, inputs=[run_dd], outputs=[f1_img, err_img, report_md])
+
+        with gr.Row(elem_id="model-readiness", visible=allow_preload and state.can_preload) as preload_row:
+            preload_toggle = gr.Checkbox(value=False, label="Preload model", elem_id="preload-model")
+            preload_status = gr.Markdown(state.load_status)
+
+        def _set_preload(enabled: bool) -> tuple[bool, str]:
+            try:
+                status = state.set_preload(enabled)
+            except Exception as exc:  # noqa: BLE001
+                return state.keep_loaded, f"Could not change model memory: {exc}"
+            return state.keep_loaded, status
+
+        if allow_preload:
+            preload_toggle.input(_set_preload, inputs=[preload_toggle], outputs=[preload_toggle, preload_status])
+            demo.load(state.preload_status, outputs=[preload_toggle, preload_status])
+
+        if show_settings:
+            with gr.Accordion("Model and connection settings", open=False):
+                status_md = gr.Markdown(state.status_text(), elem_id="runtime-status")
+                gr.Markdown(ETHICAL_DISCLAIMER)
+                with gr.Row():
+                    backend_dd = gr.Dropdown(
+                        choices=["mlx", "openai_compat", "transformers", "mock"],
+                        value=state.backend_name if state.backend_name in ("mlx", "openai_compat", "transformers", "mock") else "openai_compat",
+                        label="Backend",
+                    )
+                    model_tb = gr.Textbox(
+                        value=state.model_id,
+                        label="Model ID (e.g. mlx-community/Qwen2.5-7B-Instruct-4bit or Qwen/Qwen2.5-7B-Instruct)",
+                    )
+                    url_tb = gr.Textbox(
+                        value=state.base_url,
+                        label="Server Base URL (for openai_compat / vLLM / Ollama)",
+                    )
+                with gr.Row():
+                    prompt_dd = gr.Dropdown(
+                        choices=prompt_choices,
+                        value=default_prompt,
+                        allow_custom_value=True,
+                        label="Context-Aware Prompt Version",
+                    )
+                    apply_btn = gr.Button("Apply Connection / Prompt Settings", variant="secondary")
+
+                def _apply_settings(b_name: str, m_id: str, b_url: str, p_file: str | None) -> tuple[Any, ...]:
+                    try:
+                        status = state.reconfigure(
+                            backend_name=b_name,
+                            model_id=m_id,
+                            base_url=b_url,
+                            prompt_file=p_file,
+                        )
+                    except Exception as exc:  # noqa: BLE001
+                        status = f"**Connection failed:** `{exc}`\n\n{state.status_text()}"
+                    return (status, state.keep_loaded, state.load_status,
+                            gr.update(visible=allow_preload and state.can_preload))
+
+                apply_btn.click(
+                    fn=_apply_settings,
+                    inputs=[backend_dd, model_tb, url_tb, prompt_dd],
+                    outputs=[status_md, preload_toggle, preload_status, preload_row],
+                )
 
     return demo
 
