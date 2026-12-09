@@ -6,6 +6,8 @@
 
 A local-first, context-aware multilingual content moderation assistant powered by **Qwen2.5-7B-Instruct** (4-bit quantized, with support for smaller Qwen2.5 instruct fallbacks), evaluated on **HateCheck / Multilingual HateCheck (MHC)** across **English (`en`)**, **Mandarin Chinese (`zh`)**, and **Spanish (`es`)**.
 
+The [presentation and live demo walkthrough](docs/presentation/README.md) cover the latest classroom examples. The [v3 evaluation notes](docs/evaluation_notes.md) document sampling, the development confusion matrix, per-language metrics, and the checked limitations of human-review routing.
+
 ## Architecture (5-Step Pipeline)
 
 1. **Input Processing (`src/moderation_assistant/language.py`)**: Validates input length, checks for possible PII (without storing user text), and identifies language.
